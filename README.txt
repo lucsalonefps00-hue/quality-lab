@@ -1,23 +1,27 @@
-QUALITY LAB VIDEO OPTIMIZER — V1.1
+QUALITY LAB VIDEO OPTIMIZER — V1.2
 
-Arquivos:
+Estrutura:
 - index.html
 - assets/quality-lab-logo.png
 
-Publicação:
-1. Envie o conteúdo desta pasta para a raiz do repositório GitHub quality-lab.
-2. No Cloudflare Pages, mantenha Framework preset = None.
-3. Build command: vazio.
-4. Build output directory: /
-5. Faça um novo deploy.
+Publicação no Cloudflare Pages:
+1. Substitua o index.html na raiz do repositório GitHub.
+2. Mantenha assets/quality-lab-logo.png no caminho assets/quality-lab-logo.png.
+3. Framework preset: None. Build command: vazio. Build output directory: /.
+4. Faça commit e aguarde o deploy Production.
 
-Correção principal:
-- O carregamento do FFmpeg agora cria URLs Blob locais para core, WASM e class worker (classWorkerURL), evitando criar o Worker diretamente a partir do endereço CDN.
-- A logo fornecida foi adicionada em assets/quality-lab-logo.png.
+Melhorias desta versão:
+- Mantém os recursos FFmpeg e classWorkerURL carregados por Blob URLs, evitando instanciar o Worker diretamente a partir do CDN.
+- Preserva as dimensões originais; não faz upscaling artificial para 4K.
+- Usa extensão original do arquivo de entrada para facilitar a identificação do contêiner.
+- Limpa o buffer de entrada após gravá-lo no sistema de arquivos virtual do FFmpeg e tenta excluir os arquivos temporários ao final.
+- Usa um único thread e oferece aviso para arquivos grandes em celulares.
+- Perfis de compressão com CRF diferentes.
 
-Limitações:
-- O FFmpeg e os componentes ainda são baixados do CDN na primeira utilização; não são enviados vídeos para o servidor da Quality Lab.
-- A conversão exige memória e CPU do aparelho. Comece com vídeos curtos e pequenos.
-- A resolução original é mantida; não há upscaling.
-- O TikTok pode recomprimir o arquivo após o upload.
-- Testar no Quetta/Android é necessário; esta correção não garante compatibilidade em todos os aparelhos.
+Limitações importantes:
+- O FFmpeg ainda é baixado do CDN na primeira utilização; os vídeos são processados no navegador e não enviados ao servidor Quality Lab.
+- O processamento depende da memória, CPU, navegador e duração/resolução do vídeo. A limpeza reduz referências temporárias, mas não elimina o pico de memória do FFmpeg.wasm.
+- O perfil ultrafast prioriza velocidade, não a menor dimensão de arquivo possível.
+- A saída é H.264/AAC em MP4; o TikTok pode recomprimir após o upload.
+- Esta versão ainda precisa ser testada em diferentes aparelhos Android/Quetta.
+- Não garante upload em 4K no TikTok Studio; preserva apenas a resolução de origem.

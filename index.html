@@ -37,7 +37,7 @@
 <main class="wrap">
 <header class="top">
   <div class="brand"><img src="./assets/quality-lab-logo.png" alt="Logo Quality Lab"><div><strong>QUALITY LAB</strong><small>VIDEO OPTIMIZER</small></div></div>
-  <div class="pill">V1.1 · BETA</div>
+  <div class="pill">V1.2 · BETA</div>
 </header>
 <section class="hero"><div class="eyebrow">Sua qualidade, sem limites.</div><h1>Seu vídeo. <span>Mais otimizado.</span></h1><p>Prepare seus vídeos para publicar no TikTok. Otimização local, sem enviar seus arquivos para servidores.</p></section>
 <section class="card">
@@ -47,13 +47,13 @@
 <div class="stats"><div class="stat"><small>RESOLUÇÃO</small><b id="resolution">—</b></div><div class="stat"><small>DURAÇÃO</small><b id="duration">—</b></div><div class="stat"><small>FORMATO</small><b id="format">—</b></div></div></div>
 </section>
 <section class="card">
-<h2 class="section-title">02 / Configurações de otimização</h2>
+<h2 class="section-title">02 / Configurações para TikTok</h2>
 <div class="settings">
-<div class="field"><label for="quality">Perfil de compressão</label><select id="quality"><option value="balanced">Equilibrado — recomendado</option><option value="high">Alta qualidade — arquivo maior</option><option value="small">Arquivo menor — compressão maior</option></select></div>
+<div class="field"><label for="quality">Perfil de compressão</label><select id="quality"><option value="balanced">Equilibrado — recomendado</option><option value="high">Priorizar qualidade — arquivo maior</option><option value="small">Economizar espaço — compressão maior</option></select></div>
 <div class="field"><label for="fps">Taxa de quadros</label><select id="fps"><option value="original">Manter original</option><option value="30">Até 30 FPS</option><option value="60">Até 60 FPS</option></select></div>
 </div>
-<p class="hint">A resolução original será preservada. Não fazemos aumento artificial para 2K ou 4K.</p>
-<div class="notice"><span>ⓘ</span><div><strong>Processamento local:</strong> seu vídeo permanece neste navegador. Não feche a página durante a otimização. Em celulares, recomendamos começar com vídeos de até 100 MB; arquivos maiores podem não caber na memória disponível.</div></div>
+<p class="hint">Resolução nativa: preservamos as dimensões do vídeo original. Não inventamos 4K por ampliação artificial.</p>
+<div class="notice"><span>ⓘ</span><div><strong>Processamento local:</strong> seu vídeo permanece neste navegador. Não feche a página durante a otimização. Em celulares, comece com vídeos curtos e de até 80 MB. Arquivos grandes podem exigir várias vezes o tamanho original em memória temporária.</div></div>
 <button class="btn" id="process" disabled>Otimizar meu vídeo</button>
 <div id="progressWrap" class="progress-wrap hidden"><div class="progress-head"><span id="progressLabel">Preparando...</span><b id="progressPct">0%</b></div><div class="track"><div class="bar" id="bar"></div></div><div class="status" id="status" role="status" aria-live="polite"></div></div>
 <div id="result" class="result hidden"><h3>✓ Otimização concluída</h3><p id="resultText">Seu vídeo está pronto.</p><a id="download" href="#" download="quality-lab-optimized.mp4">Baixar vídeo otimizado</a><div class="tiny">Confira o resultado antes de publicar. O TikTok pode recomprimir o arquivo após o envio.</div></div>
@@ -63,7 +63,8 @@
 <script type="module">
 const $=id=>document.getElementById(id);
 let selected=null, videoUrl=null, outputUrl=null, ffmpeg=null, loaded=false;
-const MAX_BYTES=150*1024*1024;
+const MAX_BYTES=80*1024*1024;
+const WARN_BYTES=80*1024*1024;
 const fmtBytes=n=>{if(!Number.isFinite(n))return '—';let u=['B','KB','MB','GB'],i=0;while(n>=1024&&i<u.length-1){n/=1024;i++}return `${n.toFixed(i?1:0)} ${u[i]}`};
 const fmtTime=s=>{if(!Number.isFinite(s))return '—';let m=Math.floor(s/60),r=Math.floor(s%60);return `${m}:${String(r).padStart(2,'0')}`};
 function showProgress(label,pct=0,msg=''){ $('progressWrap').classList.remove('hidden'); $('progressLabel').textContent=label; $('progressPct').textContent=pct+'%'; $('bar').style.width=pct+'%'; $('status').textContent=msg; }
@@ -75,7 +76,7 @@ function setFile(file){
  $('fileDetails').classList.remove('hidden');$('drop').classList.add('hidden');$('process').disabled=false;
  if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=URL.createObjectURL(file);
  const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{$('resolution').textContent=`${v.videoWidth} × ${v.videoHeight}`;$('duration').textContent=fmtTime(v.duration);};v.onerror=()=>{$('resolution').textContent='Não identificado';$('duration').textContent='—'};v.src=videoUrl;
- if(file.size>MAX_BYTES) $('status').textContent='Aviso: este arquivo é grande para processamento em celular. Se falhar, teste um vídeo menor.';
+ if(file.size>WARN_BYTES){showProgress('Atenção: arquivo grande',0,'Este vídeo pode exceder a memória disponível do celular. Se possível, teste primeiro um arquivo menor.');}
 }
 $('file').addEventListener('change',e=>setFile(e.target.files[0]));
 $('remove').onclick=()=>{selected=null;$('file').value='';$('fileDetails').classList.add('hidden');$('drop').classList.remove('hidden');$('process').disabled=true;resetResult();if(videoUrl)URL.revokeObjectURL(videoUrl);videoUrl=null};
@@ -83,57 +84,80 @@ const drop=$('drop');for(const ev of ['dragenter','dragover'])drop.addEventListe
 
 async function loadEngine(){
  if(ffmpeg&&loaded)return;
- showProgress('Baixando mecanismo de processamento...',2,'Na primeira utilização, o navegador precisa baixar os componentes do FFmpeg.');
+ showProgress('Carregando mecanismo...',2,'Na primeira utilização, os componentes são baixados uma vez pelo navegador.');
  const [{FFmpeg},{toBlobURL}] = await Promise.all([
    import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js'),
    import('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/esm/index.js')
  ]);
- const base='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd';
- const ffmpegBase='https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm';
- const [coreURL,wasmURL,classWorkerURL] = await Promise.all([
-   toBlobURL(base+'/ffmpeg-core.js','text/javascript'),
-   toBlobURL(base+'/ffmpeg-core.wasm','application/wasm'),
-   toBlobURL(ffmpegBase+'/worker.js','text/javascript')
+ const coreBase='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd';
+ const workerBase='https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm';
+ const [coreURL,wasmURL,classWorkerURL]=await Promise.all([
+   toBlobURL(coreBase+'/ffmpeg-core.js','text/javascript'),
+   toBlobURL(coreBase+'/ffmpeg-core.wasm','application/wasm'),
+   toBlobURL(workerBase+'/worker.js','text/javascript')
  ]);
  ffmpeg=new FFmpeg();
- ffmpeg.on('log',({message})=>{if(message)console.debug('[FFmpeg]',message)});
+ ffmpeg.on('log',({message})=>{if(message)console.debug('[Quality Lab FFmpeg]',message)});
  ffmpeg.on('progress',({progress})=>{
-   if(Number.isFinite(progress)){const p=Math.max(3,Math.min(96,Math.round(progress*100)));$('bar').style.width=p+'%';$('progressPct').textContent=p+'%';$('progressLabel').textContent='Otimizando vídeo...';}
+   if(Number.isFinite(progress)){
+     const p=Math.max(3,Math.min(96,Math.round(progress*100)));
+     $('bar').style.width=p+'%';$('progressPct').textContent=p+'%';$('progressLabel').textContent='Otimizando vídeo...';
+   }
  });
  await ffmpeg.load({coreURL,wasmURL,classWorkerURL});
  loaded=true;
 }
+function safeExtension(name){
+ const ext=(name.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'');
+ return ext&&ext.length<=5?ext:'mp4';
+}
+function memoryWarning(file){
+ const isMobile=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+ if(isMobile&&file.size>80*1024*1024)return 'Este arquivo tem mais de 80 MB. Em celulares, isso pode consumir muita memória. Recomendamos testar um vídeo menor.';
+ if(file.size>250*1024*1024)return 'Arquivo muito grande para processamento confiável no navegador. Considere reduzir o tamanho antes.';
+ return '';
+}
 $('process').onclick=async()=>{
  if(!selected)return;
  const btn=$('process');btn.disabled=true;$('result').classList.add('hidden');
- showProgress('Preparando mecanismo',0,'Mantenha esta página aberta. O primeiro carregamento pode demorar.');
- const inName='quality-input.mp4',outName='quality-lab-optimized.mp4';
+ const inputName='quality-input.'+safeExtension(selected.name),outputName='quality-lab-optimized.mp4';
+ let inputBytes=null,outputBytes=null;
  try{
+   const warning=memoryWarning(selected);
+   showProgress('Verificando dispositivo',1,warning||'Preparando o processamento local...');
    await loadEngine();
-   showProgress('Lendo arquivo local',2,'Preparando o vídeo na memória do navegador...');
-   const data=new Uint8Array(await selected.arrayBuffer());
-   await ffmpeg.writeFile(inName,data);
-   const q=$('quality').value,crf=q==='high'?'18':q==='small'?'26':'22',fps=$('fps').value;
-   const args=['-i',inName,'-map','0:v:0','-map','0:a?','-c:v','libx264','-preset','ultrafast','-crf',crf,'-pix_fmt','yuv420p','-c:a','aac','-b:a','160k','-movflags','+faststart','-max_muxing_queue_size','2048'];
+   showProgress('Preparando vídeo',2,'Lendo o arquivo. Não feche esta página.');
+   inputBytes=new Uint8Array(await selected.arrayBuffer());
+   await ffmpeg.writeFile(inputName,inputBytes);
+   inputBytes.fill(0);inputBytes=null;
+   const profile=$('quality').value;
+   const crf=profile==='high'?'20':profile==='small'?'27':'23';
+   const fps=$('fps').value;
+   const args=['-hide_banner','-i',inputName,'-map','0:v:0','-map','0:a?','-c:v','libx264','-preset','ultrafast','-crf',crf,'-pix_fmt','yuv420p','-threads','1','-c:a','aac','-b:a','128k','-movflags','+faststart','-max_muxing_queue_size','1024'];
    if(fps!=='original')args.push('-r',fps);
-   args.push(outName);
-   showProgress('Otimizando vídeo',3,'O processamento acontece no seu dispositivo. Não feche a página.');
+   args.push(outputName);
+   showProgress('Otimizando vídeo',3,'Processamento local ativo. O tempo depende do vídeo e do desempenho do celular.');
    await ffmpeg.exec(args);
-   const result=await ffmpeg.readFile(outName);
-   const blob=new Blob([result],{type:'video/mp4'});
-   outputUrl=URL.createObjectURL(blob);$('download').href=outputUrl;$('download').download='quality-lab-optimized.mp4';
-   $('bar').style.width='100%';$('progressPct').textContent='100%';$('progressLabel').textContent='Concluído';$('status').textContent='Seu arquivo foi processado localmente.';
-   const diff=selected.size?Math.round((1-blob.size/selected.size)*100):0;
-   $('resultText').textContent=`Original: ${fmtBytes(selected.size)} · Otimizado: ${fmtBytes(blob.size)} · ${diff>=0?`${diff}% menor`:`${Math.abs(diff)}% maior`}. Resolução original preservada.`;
+   outputBytes=await ffmpeg.readFile(outputName);
+   const blob=new Blob([outputBytes],{type:'video/mp4'});
+   outputBytes=null;
+   if(outputUrl)URL.revokeObjectURL(outputUrl);
+   outputUrl=URL.createObjectURL(blob);
+   $('download').href=outputUrl;$('download').download='quality-lab-optimized.mp4';
+   const delta=selected.size?Math.round((1-blob.size/selected.size)*100):0;
+   $('resultText').textContent=`Original: ${fmtBytes(selected.size)} · Otimizado: ${fmtBytes(blob.size)} · ${delta>=0?`${delta}% menor`:`${Math.abs(delta)}% maior`}. Dimensões originais preservadas.`;
+   $('bar').style.width='100%';$('progressPct').textContent='100%';$('progressLabel').textContent='Concluído';$('status').textContent='Arquivo pronto para baixar.';
    $('result').classList.remove('hidden');
  }catch(err){
    console.error(err);
-   const msg=String(err?.message||err||'Erro desconhecido');
-   $('status').textContent='Não foi possível processar este vídeo.';
-   alert('Falha no processamento: '+msg+'\n\nConfira sua conexão e tente primeiro um vídeo MP4 curto. O processamento local pode exceder a memória disponível do celular.');
+   const message=String(err?.message||err||'Erro desconhecido');
+   $('progressLabel').textContent='Não foi possível concluir';
+   $('status').textContent='Tente novamente com um vídeo menor ou em outro navegador compatível.';
+   alert('Falha no processamento: '+message+'\n\nDica: teste um MP4 curto, feche outras abas e mantenha esta página aberta.');
  }finally{
-   try{if(ffmpeg&&loaded){await ffmpeg.deleteFile(inName);await ffmpeg.deleteFile(outName)}}catch{}
-   btn.disabled=false;
+   inputBytes=null;outputBytes=null;
+   try{if(ffmpeg&&loaded){await ffmpeg.deleteFile(inputName);await ffmpeg.deleteFile(outputName)}}catch{}
+   btn.disabled=!selected;
  }
 };
 </script>
