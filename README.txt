@@ -1,18 +1,23 @@
-QUALITY LAB VIDEO OPTIMIZER — V1
+QUALITY LAB VIDEO OPTIMIZER — V1.1
 
-Conteúdo:
-- index.html: primeira versão do site, com interface responsiva e processamento local via FFmpeg.wasm.
+Arquivos:
+- index.html
+- assets/quality-lab-logo.png
 
-Como testar:
-1. Extraia o ZIP.
-2. Publique a pasta no Netlify (arraste a pasta ou o ZIP no painel de deploy manual).
-3. Abra o endereço HTTPS gerado.
-4. Selecione um vídeo MP4 e toque em “Otimizar meu vídeo”.
+Publicação:
+1. Envie o conteúdo desta pasta para a raiz do repositório GitHub quality-lab.
+2. No Cloudflare Pages, mantenha Framework preset = None.
+3. Build command: vazio.
+4. Build output directory: /
+5. Faça um novo deploy.
 
-Observações:
-- Na primeira utilização, o navegador baixa FFmpeg.wasm e seus arquivos de mecanismo por CDN; depois o navegador pode mantê-los em cache.
-- O vídeo selecionado não é enviado para um servidor da Quality Lab. O processamento acontece no navegador.
-- A resolução original é preservada; esta versão não faz upscaling.
-- A compatibilidade e o desempenho variam conforme navegador, memória disponível, tamanho do vídeo e suporte aos codecs.
-- Esta versão é um protótipo inicial. Teste primeiro com vídeos curtos e mantenha a página aberta durante o processamento.
-- Não há integração automática com TikTok Studio nesta V1. A saída é baixada e publicada manualmente.
+Correção principal:
+- O carregamento do FFmpeg agora cria URLs Blob locais para core, WASM e class worker (classWorkerURL), evitando criar o Worker diretamente a partir do endereço CDN.
+- A logo fornecida foi adicionada em assets/quality-lab-logo.png.
+
+Limitações:
+- O FFmpeg e os componentes ainda são baixados do CDN na primeira utilização; não são enviados vídeos para o servidor da Quality Lab.
+- A conversão exige memória e CPU do aparelho. Comece com vídeos curtos e pequenos.
+- A resolução original é mantida; não há upscaling.
+- O TikTok pode recomprimir o arquivo após o upload.
+- Testar no Quetta/Android é necessário; esta correção não garante compatibilidade em todos os aparelhos.
